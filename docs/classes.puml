@@ -1,58 +1,126 @@
 @startuml
 skinparam classAttributeIconSize 0
+title Cabe no bolso - diagrama de classes (getters omitidos)
 
-class App
-class PlannerFrame
-class PlannerController
-class Planning {
-  - participants: Map<Integer, Participant>
-  - expenses: List<Expense>
-  + addParticipant(...)
-  + updateParticipant(...)
-  + removeParticipant(...)
-  + addExpense(...)
-  + updateExpense(...)
-  + removeExpense(...)
-  + totalsByParticipant()
-}
-class Participant {
-  - code: int
-  - name: String
-  - budgetCents: long
-}
-abstract class Expense {
-  - id: String
-  - description: String
-  - amountCents: long
-  - participantCodes: List<Integer>
-  - essential: boolean
-  - priority: int
-  + shareFor(code): long
-  + getTotalCents(): long
-}
-class FixedExpense
-class PerPersonExpense
-interface PlanningRepository {
-  + save(planning)
-  + load()
-}
-class FilePlanningRepository
-class AlternativeSimulator {
-  + findBest(planning): SimulationResult
-}
-class SimulationResult
+package model {
+  class Planning <<Serializable>> {
+    - participants: LinkedHashMap<Integer, Participant>
+    - expenses: ArrayList<Expense>
+    + addParticipant(code: int, name: String, budgetCents: long): void
+    + updateParticipant(code: int, name: String, budgetCents: long): void
+    + removeParticipant(code: int): void
+    + addExpense(description: String, amountCents: long, perPerson: boolean, codes: List<Integer>, essential: boolean, priority: int): String
+    + updateExpense(id: String, description: String, amountCents: long, perPerson: boolean, codes: List<Integer>, essential: boolean, priority: int): void
+    + removeExpense(id: String): void
+    + getParticipants(): Map<Integer, Participant>
+    + getExpenses(): List<Expense>
+    + totalsByParticipant(): Map<Integer, Long>
+    + getTotalCents(): long
+    + {static} referencePlanning(): Planning
+  }
 
-App --> PlannerController
-App --> PlannerFrame
-PlannerFrame --> PlannerController
-PlannerController --> Planning
-PlannerController --> PlanningRepository
-Planning "1" *-- "0..*" Participant
-Planning "1" *-- "0..*" Expense
+  class Participant <<Serializable>> {
+    - code: int
+    - name: String
+    - budgetCents: long
+  }
+
+  abstract class Expense <<Serializable>> {
+    - id: String
+    - description: String
+    - amountCents: long
+    - participantCodes: ArrayList<Integer>
+    - essential: boolean
+    - priority: int
+    + {abstract} shareFor(participantCode: int): long
+    + {abstract} getTotalCents(): long
+    + {abstract} getType(): String
+  }
+
+  class FixedExpense {
+    + shareFor(participantCode: int): long
+    + getTotalCents(): long
+    + getType(): String
+  }
+
+  class PerPersonExpense {
+    + shareFor(participantCode: int): long
+    + getTotalCents(): long
+    + getType(): String
+  }
+
+  class AlternativeSimulator {
+    + findBest(planning: Planning): SimulationResult
+  }
+
+  class SimulationResult <<record>> {
+    + kept: List<Expense>
+    + removed: List<Expense>
+    + totals: Map<Integer, Long>
+    + priorityScore: long
+    + solutionFound: boolean
+  }
+}
+
+package view {
+  class PlannerFrame {
+    + refresh(planning: Planning): void
+    + showError(text: String): void
+    + showInfo(text: String): void
+  }
+
+  class Money {
+    + {static} parseCents(input: String): long
+    + {static} format(cents: long): String
+  }
+}
+
+package controller {
+  class PlannerController {
+    - planning: Planning
+    + addParticipant(...), updateParticipant(...), removeParticipant(...)
+    + addExpense(...), updateExpense(...), removeExpense(...)
+    + save(): void
+    + load(): void
+    + loadAtStartup(): void
+    + simulate(): SimulationResult
+  }
+}
+
+package persistence {
+  interface PlanningRepository {
+    + save(planning: Planning): void
+    + load(): Planning
+  }
+
+  class FilePlanningRepository {
+    - file: Path
+    + save(planning: Planning): void
+    + load(): Planning
+  }
+}
+
+class App {
+  + {static} main(args: String[]): void
+}
+
+Planning "1" *-- "0..*" Participant : participantes
+Planning "1" *-- "0..*" Expense : despesas
 Expense <|-- FixedExpense
 Expense <|-- PerPersonExpense
-Expense "0..*" --> "1..*" Participant : códigos vinculados
+Expense "0..*" ..> "1..*" Participant : códigos vinculados
+AlternativeSimulator ..> Planning
+AlternativeSimulator ..> SimulationResult
+SimulationResult "1" o-- "0..*" Expense
+
+App ..> PlannerController
+App ..> PlannerFrame
+App ..> FilePlanningRepository
+PlannerFrame "1" --> "1" PlannerController
+PlannerFrame ..> Money
+PlannerController "1" --> "1" Planning
+PlannerController "1" --> "1" PlanningRepository
+PlannerController "1" --> "1" PlannerFrame
+PlannerController ..> AlternativeSimulator
 FilePlanningRepository ..|> PlanningRepository
-AlternativeSimulator --> Planning
-AlternativeSimulator --> SimulationResult
 @enduml

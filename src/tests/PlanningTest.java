@@ -22,6 +22,8 @@ public final class PlanningTest {
         persistenceRoundTrip();
         failedLoadPreservesPlanning();
         simulatorCases();
+        missingFilePreservesPlanning();
+        teamScenario();
         System.out.println("Todos os testes passaram.");
     }
 
@@ -122,6 +124,46 @@ public final class PlanningTest {
         SimulationResult impossible = new AlternativeSimulator().findBest(noSolution);
         check(!impossible.solutionFound() && impossible.totals().get(1) == 5000,
                 "O caso sem solução não foi identificado corretamente.");
+    }
+
+    private static void missingFilePreservesPlanning() throws Exception {
+        Path file = Files.createTempFile("planejamento-missing-", ".dat");
+        Files.deleteIfExists(file);
+        PlannerController controller = new PlannerController(new FilePlanningRepository(file));
+        controller.loadReferencePlanning();
+        boolean failed = false;
+        try {
+            controller.load();
+        } catch (java.nio.file.NoSuchFileException expected) {
+            failed = true;
+        }
+        check(failed, "O arquivo ausente deveria ser informado.");
+        check(controller.getPlanning().getTotalCents() == 21000,
+                "Arquivo ausente substituiu o planejamento em uso.");
+    }
+
+    private static void teamScenario() {
+        Planning planning = new Planning();
+        planning.addParticipant(1, "Ana Karla", 12000);
+        planning.addParticipant(2, "Anderson", 11000);
+        planning.addParticipant(3, "Arley", 11000);
+        planning.addParticipant(4, "Davi", 10000);
+        planning.addParticipant(5, "Fernanda", 10500);
+        planning.addParticipant(6, "Mateus", 9000);
+        planning.addExpense("Aluguel da van", 30000, false, List.of(1, 2, 3, 4, 5, 6), true, 0);
+        planning.addExpense("Almoço", 3500, true, List.of(1, 2, 3, 4, 5, 6), true, 0);
+        planning.addExpense("Passeio de buggy", 10000, false, List.of(1, 3, 4), false, 3);
+        planning.addExpense("Bebidas", 4000, false, List.of(2, 5), false, 1);
+        check(planning.getTotalCents() == 65000, "Total do cenário da equipe incorreto.");
+        check(planning.totalsByParticipant().equals(Map.of(1, 11834L, 2, 10500L, 3, 11833L,
+                        4, 11833L, 5, 10500L, 6, 8500L)),
+                "Totais do cenário da equipe incorretos.");
+        SimulationResult result = new AlternativeSimulator().findBest(planning);
+        check(result.solutionFound() && result.priorityScore() == 1
+                        && result.removed().stream().anyMatch(e -> e.getDescription().equals("Passeio de buggy"))
+                        && result.totals().equals(Map.of(1, 8500L, 2, 10500L, 3, 8500L,
+                        4, 8500L, 5, 10500L, 6, 8500L)),
+                "Simulador incorreto no cenário da equipe.");
     }
 
     private static void expectFailure(Runnable action) {

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
@@ -42,6 +43,10 @@ public final class FilePlanningRepository implements PlanningRepository {
 
     @Override
     public Planning load() throws IOException, ClassNotFoundException {
+        if (!Files.exists(file)) {
+            throw new NoSuchFileException(file.toString(), null,
+                    "arquivo de planejamento não encontrado");
+        }
         try (ObjectInputStream input = new ObjectInputStream(Files.newInputStream(file))) {
             Object value = input.readObject();
             if (!(value instanceof Planning planning)) {

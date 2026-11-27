@@ -408,6 +408,10 @@ public final class PlannerFrame extends JFrame {
                 JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
+    public void showInfo(String text) {
+        message(text);
+    }
+
     private void message(String text) {
         JOptionPane.showMessageDialog(this, text, "Planejador", JOptionPane.INFORMATION_MESSAGE);
     }

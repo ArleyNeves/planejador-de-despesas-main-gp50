@@ -77,7 +77,8 @@ public final class PlannerController {
         try {
             load();
         } catch (java.nio.file.NoSuchFileException missingFile) {
-            // A first run starts with an empty planning.
+            view.showInfo("Nenhum planejamento salvo foi encontrado. "
+                    + "A aplicação começa com um planejamento vazio.");
         } catch (IOException | ClassNotFoundException exception) {
             view.showError("Não foi possível carregar o arquivo. O planejamento atual foi mantido: "
                     + exception.getMessage());
